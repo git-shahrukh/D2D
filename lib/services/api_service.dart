@@ -37,6 +37,53 @@ class ApiService {
 }
 //   
 
+static Future<Map<String, dynamic>> get(String endpoint) async {
+  final url = Uri.parse("${AppConstants.baseUrl}$endpoint");
+
+  try {
+    final response = await http.get(
+      url,
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer ${await TokenService.getToken()}",
+      },
+    ).timeout(Duration(seconds: 15));
+
+    print("========== GET API DEBUG ==========");
+    print("URL: $url");
+    print("STATUS: ${response.statusCode}");
+    print("BODY: ${response.body}");
+
+    if (response.body.isEmpty) {
+      return {
+        "success": false,
+        "message": "Empty response",
+        "statusCode": response.statusCode
+      };
+    }
+
+    final decoded = jsonDecode(response.body);
+
+    if (decoded is Map<String, dynamic>) {
+      decoded["statusCode"] = response.statusCode;
+      return decoded;
+    }
+
+    return {
+      "success": false,
+      "message": "Invalid format",
+      "statusCode": response.statusCode,
+      "raw": response.body
+    };
+  } catch (e) {
+    return {
+      "success": false,
+      "message": "GET API Failed",
+      "error": e.toString()
+    };
+  }
+}
+
 static Future<Map<String, dynamic>> postMultipart(
   String endpoint,
   Map<String, String> fields,
