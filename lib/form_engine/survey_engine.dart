@@ -13,7 +13,9 @@ class SurveyEngine {
   /// fieldId → { selectedValue → [nextFieldIds] }
   final Map<String, Map<String, List<String>>> chainMap = {};
 
+final Map<String, Set<String>> dependencyMap = {};
   SurveyEngine(this.raw);
+
 
   /// ================================
   /// INIT PROCESSOR
@@ -50,6 +52,7 @@ class SurveyEngine {
         log("   └─ Options: ${optionMap[id]}");
       }
 
+
       /// -----------------------------
       /// 3. HANDLE CHAIN LOGIC
       /// -----------------------------
@@ -76,11 +79,26 @@ class SurveyEngine {
       }
     }
 
+   // 🔥 BUILD DEPENDENCY MAP
+chainMap.forEach((parentId, valueMap) {
+  for (var childList in valueMap.values) {
+    for (var childId in childList) {
+      dependencyMap.putIfAbsent(parentId, () => {});
+      dependencyMap[parentId]!.add(childId);
+    }
+  }
+}); 
     log("✅ SurveyEngine processing completed");
     log("📊 Fields: ${fieldMap.length}");
     log("🔗 Chain groups: ${chainMap.length}");
   }
+    
+ 
 
+bool isDependentField(String parentId, String childId) {
+  final children = dependencyMap[parentId] ?? {};
+  return children.contains(childId);
+}
   /// ================================
   /// GET FIELD INFO
   /// ================================
@@ -101,6 +119,10 @@ class SurveyEngine {
   List<String> getNextFields(String fieldId, String selectedValue) {
     var result = chainMap[fieldId]?[selectedValue] ?? [];
 
+   
+print("FieldId: $fieldId");
+print("SelectedValue: $selectedValue");
+print("ChainMap for this field: ${chainMap[fieldId]}");
     log("🔍 Chain lookup:");
     log("   Field: $fieldId");
     log("   Selected: $selectedValue");
@@ -108,6 +130,27 @@ class SurveyEngine {
 
     return result;
   }
+
+// Set<String> getInitialFields() {
+//   return raw['fields']
+//       .where((f) =>
+//           f['configs']?['chainConfigs'] == null ||
+//           (f['configs']?['chainConfigs'] is List &&
+//               (f['configs']['chainConfigs'] as List).isEmpty))
+//       .map<String>((f) => f['id'].toString())
+//       .toSet();
+// }
+Set<String> getInitialFields() {
+  Set<String> allFields = fieldMap.keys.toSet();
+
+  Set<String> dependentFields = {};
+
+  dependencyMap.forEach((parent, children) {
+    dependentFields.addAll(children);
+  });
+
+  return allFields.difference(dependentFields);
+}
 
   /// ================================
   /// DEBUG FULL STATE
